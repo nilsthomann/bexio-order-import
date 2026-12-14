@@ -154,6 +154,66 @@ public class SgdArticleMatcherTests
     }
 
     [Test]
+    [Arguments("HW27SOS2240194457BlueGranite")]
+    [Arguments("HW27 SOS224019 4457 Blue Granite")]
+    [Arguments("hw27sos2240194457bluegranite")]
+    public async Task FindArticleAsync_WhenTheColorIsOnlyACode_ShouldMatchTheInternCodeWithColorName(string internCode)
+    {
+        var matcher = Matcher((1, internCode), (2, "HW27SOS2240191344Black"), (3, "HW26SOS2240194457BlueGranite"));
+
+        await matcher.PreFetchArticlesAsync("HW27", ["SOS224019"]);
+        var match = await matcher.FindArticleAsync(new("SOS224019", "4457", "HW27"));
+
+        match.Article!.Id.Should().Be(1);
+        _searches.Should().Equal("HW27");
+    }
+
+    [Test]
+    public async Task FindArticleAsync_WhenTheColorIsOnlyACodeWithoutPreFetch_ShouldMatchTheInternCodeWithColorName()
+    {
+        var matcher = Matcher((1, "FS26E1838011001Black"));
+
+        var match = await matcher.FindArticleAsync(Criteria("1001"));
+
+        match.Article!.Id.Should().Be(1);
+        _searches.Should().Equal("E183801");
+    }
+
+    [Test]
+    public async Task FindArticleAsync_WhenTheColorIsOnlyACode_ShouldPreferTheExactInternCode()
+    {
+        var matcher = Matcher((1, "FS26E1838011001Black"), (2, "FS26E1838011001"));
+
+        var match = await matcher.FindArticleAsync(Criteria("1001"));
+
+        match.Article!.Id.Should().Be(2);
+    }
+
+    [Test]
+    public async Task FindArticleAsync_WhenTheColorIsOnlyACodeAndSeveralColorNamesHaveIt_ShouldNotBeUnique()
+    {
+        var matcher = Matcher((1, "FS26E1838011001Black"), (2, "FS26 E183801 1001 Navy"));
+
+        var match = await matcher.FindArticleAsync(Criteria("1001"));
+
+        match.Should().Be(ArticleMatch.NotUnique(2));
+    }
+
+    [Test]
+    [Arguments("445")]
+    [Arguments("1002")]
+    [Arguments("1001 Black")]
+    [Arguments("Black")]
+    public async Task FindArticleAsync_ShouldOnlyAddAColorNameToAColorCodeThatIsFollowedByALetter(string color)
+    {
+        var matcher = Matcher((1, "FS26E1838014457Black"), (2, "FS26E1838011001Navy"), (3, "FS26E18380110023"), (4, "FS25E1838011002Black"));
+
+        var match = await matcher.FindArticleAsync(Criteria(color));
+
+        match.Should().Be(ArticleMatch.NotFound());
+    }
+
+    [Test]
     public async Task FindArticleAsync_WhenTheColorIsOnlyACode_ShouldNotMatchTheArticleWithoutColor()
     {
         var matcher = Matcher((1, "FS26E183801"), (2, "FS26 E183801 1001"));
