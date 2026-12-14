@@ -181,6 +181,7 @@ Peakmile and SGD find a Bexio article by its **internal code** (`intern_code`): 
 `FS26E1838011001 Black`, `FS26E1838011001Black`, `FS26 E183801 1001 Black`, `FS26 E183801 1001Black`, `FS26E183801 Black`, `FS26E183801Black`, `FS26 E183801 Black`, `FS26 E183801Black`, `FS26E1838011001`, `FS26 E183801 1001`
 
 - Peakmile uses the season code of the profile and tries it first, then each season fallback code (eg. `NOOS`) in order. SGD uses the season code mapped from the season of each row and has no fallback. With each code, the color with color code (`1001 Black`) comes first, then the color name (`Black`), then the color code (`1001`).
+- If the file only has the color code (eg. `1001`, typical for SGD lists), the internal code may also have the color name after the code: `FS26E1838011001Black` or `FS26 E183801 1001 Black` match color `1001`. An internal code without the color name (`FS26E1838011001`) is still preferred.
 - An article of another color or season is never taken instead. If several articles have the same internal code, the article is reported as *not unique*.
 - The articles are loaded with one search per season code at the start of the import (for SGD per season code of the file), plus one search per article number that is not found there. The positions themselves cause no further requests to Bexio.
 

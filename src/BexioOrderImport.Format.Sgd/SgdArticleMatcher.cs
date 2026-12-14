@@ -24,7 +24,8 @@ public interface ISgdArticleMatcher : IArticleMatcher<SgdArticleCriteria>
 /// <summary>
 /// Matches the Bexio intern_code as {SeasonCode}{ArticleNumber}{Color}, ignoring whitespace and case, with the color as written
 /// in the order (eg. "1001 Black"), only its name ("Black") or only its code ("1001"). There is no fallback season code, unlike Peakmile.
-/// So "FS26 E183801 1001 Black", "FS26E1838011001Black", "FS26E183801 Black" and "FS26E1838011001" all match. The articles come from one search per
+/// So "FS26 E183801 1001 Black", "FS26E1838011001Black", "FS26E183801 Black" and "FS26E1838011001" all match. A color that is only a code
+/// ("1001") also matches an intern code with the color name after the code ("FS26E1838011001Black") if no code matches exactly. The articles come from one search per
 /// season code (<see cref="PreFetchArticlesAsync"/>) and one per article number that is not found in them; each search runs once
 /// per matcher (one import). Several articles with the same code are not unique and match none.
 /// </summary>
@@ -45,11 +46,12 @@ public sealed partial class SgdArticleMatcher : ISgdArticleMatcher
         ArgumentNullException.ThrowIfNull(criteria);
 
         string[] codes = CandidateCodes(criteria);
-        var match = Match(codes);
+        bool withColorName = IsColorCode(criteria.Color);
+        var match = Match(codes, withColorName);
         if (match == null)
         {
             await SearchOnceAsync(criteria.ArticleNumber);
-            match = Match(codes);
+            match = Match(codes, withColorName);
         }
         return match ?? ArticleMatch.NotFound();
     }
@@ -76,14 +78,34 @@ public sealed partial class SgdArticleMatcher : ISgdArticleMatcher
         return [.. colors.Select(c => Normalize($"{criteria.SeasonCode}{criteria.ArticleNumber}{c}")).Distinct()];
     }
 
+    private static bool IsColorCode(string? color)
+    {
+        var colorCode = ColorCodePrefix().Match(color ?? string.Empty);
+        return colorCode.Success && colorCode.Length == color!.Length;
+    }
+
     /// <summary>
-    /// The articles of the first code that has any, or null if no code has one.
+    /// The articles of the first code that has any, or null if no code has one. With <paramref name="withColorName"/>, when no code
+    /// matches exactly, the articles whose code is the first code that has any followed by a color name (a letter after the color code).
     /// </summary>
-    private ArticleMatch? Match(string[] codes)
+    private ArticleMatch? Match(string[] codes, bool withColorName)
     {
         foreach (var code in codes)
         {
             if (_articlesByCode.TryGetValue(code, out var articles))
+            {
+                return ArticleMatch.FromCandidates(articles);
+            }
+        }
+        if (!withColorName) return null;
+
+        foreach (var code in codes)
+        {
+            // A letter must follow the color code, so color "445" never takes the article of color "4457"
+            List<BexioArticle> articles = [.. _articlesByCode
+                .Where(e => e.Key.Length > code.Length && e.Key.StartsWith(code, StringComparison.Ordinal) && char.IsLetter(e.Key[code.Length]))
+                .SelectMany(e => e.Value)];
+            if (articles.Count > 0)
             {
                 return ArticleMatch.FromCandidates(articles);
             }
